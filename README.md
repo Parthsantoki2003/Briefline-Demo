@@ -15,8 +15,6 @@
 
 https://github.com/user-attachments/assets/0013c0dc-60d7-4755-8532-17b25234033c
 
-https://github.com/user-attachments/assets/5d40d158-ef79-4f24-b49c-dfe2a24c9b3d
-
 ---
 
 ## Problem, Users, and Usefulness
