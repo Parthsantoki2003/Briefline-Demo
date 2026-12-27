@@ -11,6 +11,14 @@
 
 ---
 
+## Demo
+
+https://github.com/user-attachments/assets/0013c0dc-60d7-4755-8532-17b25234033c
+
+https://github.com/user-attachments/assets/5d40d158-ef79-4f24-b49c-dfe2a24c9b3d
+
+---
+
 ## Problem, Users, and Usefulness
 
 Standard chat interfaces return linear, conversational replies that often lack structure, verifiable citations, or integration with a user's own documents. Turning a brief question into a decision-ready document usually requires manual web searches, reading through PDFs, and formatting the output by hand.
