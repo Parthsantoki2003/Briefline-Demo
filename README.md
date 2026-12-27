@@ -6,15 +6,8 @@
 
 ---
 
-> This is a showcase repository. Source code is private; access is available on request.  
-> Contact: parthsantoki5834@gmail.com
-
----
-
-## Demo
-
-https://github.com/user-attachments/assets/0013c0dc-60d7-4755-8532-17b25234033c
-
+> **Note:** This is a showcase repository only. The source code is kept in a private repository, and access is available on request to engineering teams and recruiters.  
+> **Contact:** parthsantoki5834@gmail.com
 
 ---
 
@@ -22,24 +15,25 @@ https://github.com/user-attachments/assets/0013c0dc-60d7-4755-8532-17b25234033c
 
 Standard chat interfaces return linear, conversational replies that often lack structure, verifiable citations, or integration with a user's own documents. Turning a brief question into a decision-ready document usually requires manual web searches, reading through PDFs, and formatting the output by hand.
 
-**Target Users:**
-- **Students & Researchers:** Building structured study plans, literature breakdowns, and summaries from uploaded PDFs.
-- **Engineers & Analysts:** Comparing frameworks, synthesizing technical topics, and querying structured project metrics alongside live web data.
-- **Everyday Users:** Converting rough ideas or one-line questions into organized checklists, tables, and actionable guides.
-
-**Why It Is Useful:**
-Briefline automates the plan → research → synthesize → export loop in a single workspace, combining live web grounding with private, user-isolated PDFs and streaming every step transparently to the browser.
+- **Target Users:** Students and researchers building study plans or document summaries, engineers and analysts comparing technical topics alongside structured metrics, and everyday users turning rough ideas into checklists and guides.
+- **Why It Is Useful:** Briefline automates the plan → research → synthesize → export loop in one workspace, combining live web grounding with private, user-isolated PDFs while streaming every step transparently to the browser.
 
 ---
 
 ## Key Features
 
-- **Editorial Landing & Authenticated Workspace:** Public landing page (`/`) routed to JWT-protected sign-in (`/login`), registration (`/register`), and the research studio (`/studio`).
-- **One-Line Prompt with Configurable Depth:** Users submit a single-sentence prompt and select a research depth (`low`, `medium`, `high`, `ultra_high`) to control how many research rounds and sources are gathered.
-- **Real-Time Multi-Agent Progress (SSE):** Streams node transitions (`node_start`, `node_end`), tool executions (`tool_start`, `tool_end`, `tool_error`), and writer tokens over Server-Sent Events with human-readable status updates.
-- **User-Scoped Private PDF Library:** Upload PDFs (up to 15 MB), attach them to any prompt, and permanently delete them from both database and disk.
-- **Sanitized Markdown Reader & Export:** Renders GitHub Flavored Markdown with comparison tables, checklists, clickable **Sources & References**, one-click clipboard copy, and `.md` file download.
-- **Persistent Follow-Up Threads:** Revisit past inquiries from the sidebar, ask follow-up questions in the same thread, or delete threads cleanly.
+- **Editorial Landing & Authenticated Workspace:** Public landing page (`/`) routed to JWT-protected sign-in (`/login`), registration (`/register`), and the research studio (`/studio`).  
+  `[screenshot or demo video]`
+- **One-Line Prompt with Configurable Depth:** Users submit a single-sentence prompt and select a research depth (`low`, `medium`, `high`, `ultra_high`) to control research rounds and source coverage.  
+  `[screenshot or demo video]`
+- **Real-Time Multi-Agent Progress (SSE):** Streams node transitions (`node_start`, `node_end`), tool executions (`tool_start`, `tool_end`, `tool_error`), and writer tokens over Server-Sent Events with human-readable status updates.  
+  `[screenshot or demo video]`
+- **User-Scoped Private PDF Library:** Upload PDFs (up to 15 MB), attach them to any prompt, and permanently delete them from both database and disk.  
+  `[screenshot or demo video]`
+- **Sanitized Markdown Reader & Export:** Renders GitHub Flavored Markdown with comparison tables, checklists, clickable **Sources & References**, one-click clipboard copy, and `.md` file download.  
+  `[screenshot or demo video]`
+- **Persistent Follow-Up Threads:** Revisit past inquiries from the sidebar, ask follow-up questions in the same thread, or delete threads cleanly.  
+  `[screenshot or demo video]`
 
 ---
 
@@ -73,13 +67,12 @@ flowchart LR
     Graph -.->|"Callbacks & Spans"| Obs
 ```
 
-**Component Responsibilities:**
-- **React + Vite SPA:** Manages client-side routing, JWT session state, throttled SSE stream consumption, and sanitized Markdown rendering.
-- **Nginx / Vite Proxy:** Serves static assets, enforces security headers (CSP, `X-Frame-Options`, `X-Content-Type-Options`), and proxies `/api` and `/healthz` with buffering disabled for SSE.
-- **FastAPI Backend:** Validates environment secrets at startup, enforces rate limits and JWT ownership on all routes, and exposes `/healthz` dependency checks.
-- **ClamAV Daemon:** Scans uploaded PDF byte streams for malware before files are accepted.
-- **LangGraph Pipeline:** Orchestrates a cyclic `Supervisor → Researcher → Writer → Deliver` state machine with concurrent tool execution and timeouts.
-- **SQLite (`app.db` & `checkpoints.sqlite`):** Stores user-scoped metadata, revoked JWTs, rate-limit counters, and LangGraph checkpoints in WAL mode.
+- **React + Vite SPA:** Client-side routing, JWT session management, throttled SSE consumption, and `DOMPurify`-sanitized Markdown rendering.
+- **Nginx / Vite Reverse Proxy:** Serves static assets, enforces security headers, and proxies `/api` and `/healthz` with buffering disabled for SSE.
+- **FastAPI Backend:** Validates startup configuration, enforces JWT ownership and rate limits, and exposes `/healthz` dependency checks.
+- **ClamAV Daemon:** Scans uploaded PDF byte streams for malware before acceptance.
+- **LangGraph Pipeline:** Cyclic `Supervisor → Researcher → Writer → Deliver` state machine with concurrent tool execution and timeouts.
+- **SQLite (`app.db` & `checkpoints.sqlite`):** Stores user-scoped metadata, revoked JWTs, rate-limit counters, and WAL-mode graph checkpoints.
 - **Langfuse:** Captures nested LLM and tool execution telemetry.
 
 ---
@@ -129,39 +122,30 @@ sequenceDiagram
 
 ---
 
-## Engineering Challenges, Solutions, and Trade-Offs
+## Engineering Challenges, Solutions, and Design Decisions
 
-- **Windows SQLite File-Locking vs. Persistence:**  
-  *Challenge:* Default SQLite journaling causes locking errors during concurrent reads/writes and server reloads on Windows.  
-  *Solution:* Enabled SQLite **WAL mode**, `PRAGMA foreign_keys=ON`, and `busy_timeout` across `app.db` and `checkpoints.sqlite`, with automatic fallback to `MemorySaver` if `AsyncSqliteSaver` initialization fails.  
-  *Trade-off:* SQLite avoids external database infrastructure, though it limits horizontal multi-node write scaling compared to PostgreSQL.
-
-- **Preventing Prompt Injection & XSS from External Content:**  
-  *Challenge:* Live web results and user-uploaded PDFs can contain untrusted instructions or malicious HTML/scripts.  
-  *Solution:* Wrapped tool outputs in `<untrusted_source>` delimiters with system-level data-only instructions, and sanitized all rendered Markdown HTML on the frontend using `DOMPurify` (enforcing `target="_blank" rel="noopener noreferrer"`).  
-  *Trade-off:* Strict sanitization strips raw HTML embeds from reports in favor of safety.
-
-- **Safe Read-Only Analytics Tooling:**  
-  *Challenge:* Allowing an LLM agent to run SQL queries against application data risks cross-tenant leaks or destructive statements.  
-  *Solution:* Copied only the authenticated user's analytics rows into an ephemeral `:memory:` SQLite database protected by a C-level `set_authorizer()` allowlist, a 2-second `set_progress_handler()` timeout, and clamped row limits.  
-  *Trade-off:* Per-query in-memory copying adds slight overhead but guarantees tenant isolation and zero write risk.
-
-- **Bypassing Human-in-the-Loop (HITL) Gate for UX:**  
-  *Challenge:* An editorial approval interrupt node (`human_approval`) was implemented in LangGraph, but pausing every run slowed down the one-line-to-guide experience.  
-  *Solution:* Routed `writer` directly to `deliver` in the compiled graph while keeping the `human_approval` node and `/api/chat/resume` endpoint intact for future opt-in.
+- **SQLite Concurrency & Fallback:** Enabled SQLite **WAL mode**, `PRAGMA foreign_keys=ON`, and `busy_timeout` across `app.db` and `checkpoints.sqlite` to prevent file-locking errors on Windows, with automatic fallback to `MemorySaver` if `AsyncSqliteSaver` initialization fails.
+- **Prompt Injection & XSS Defense:** Wrapped retrieved web and PDF content in `<untrusted_source>` delimiters with data-only system instructions, and sanitized all rendered Markdown HTML in the browser using `DOMPurify` (enforcing `target="_blank" rel="noopener noreferrer"`).
+- **Isolated Read-Only Analytics Tooling:** Copied only the authenticated user's analytics rows into an ephemeral `:memory:` SQLite database protected by a C-level `set_authorizer()` allowlist, a 2-second `set_progress_handler()` timeout, and clamped row limits.
+- **Streamlined Delivery Pipeline:** Wired `writer` directly to `deliver` in the compiled graph for fast one-line-to-guide execution while keeping the `human_approval` interrupt node and `/api/chat/resume` endpoint available in the codebase.
 
 ---
 
 ## Security, Testing, and Observability
 
-- **Authentication & Authorization:** `bcrypt` password hashing (72-byte guarded, constant-time login), HS256 JWTs with `jti` revocation (`/api/auth/refresh`, `/api/auth/logout`), and per-user ownership checks on all `/api/chat/*` and `/api/documents*` endpoints.
+- **Authentication & Authorization:** `bcrypt` password hashing (72-byte guarded, constant-time login), HS256 JWTs with `jti` revocation (`/api/auth/refresh`, `/api/auth/logout`), and per-user ownership checks on all `/api/chat/*` and `/api/documents*` routes.
 - **Upload & Path Security:** 15 MB upload cap (matched by Nginx `16m`), `pypdf` structural and active JS/Launch inspection, fail-closed-aware ClamAV scanning, per-user document/storage quotas, and `os.path.realpath` + `commonpath` containment.
 - **Rate Limiting & Headers:** Atomic SQLite sliding-window rate limits on auth, chat start, and upload endpoints; CORS origin allowlisting; Nginx CSP, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, and `Referrer-Policy`.
-- **Testing:** Automated `unittest` suite (`tests/test_security_and_api.py`) covering `401` auth blocking, CORS, SQLite authorizer bypass vectors and tenant isolation, PDF path traversal, JWT refresh/logout revocation, ClamAV fail-closed `503` behavior, and thread/document delete isolation.
+- **Testing:** Automated `unittest` suite (`tests/test_security_and_api.py`) verifying `401` auth blocking, CORS, SQLite authorizer bypass vectors and tenant isolation, PDF path traversal, JWT refresh/logout revocation, ClamAV fail-closed `503` behavior, and thread/document delete isolation.
 - **Observability:** Structured logging with `X-Request-ID` middleware, `/healthz` dependency checks (database, checkpoints, compiled graph, Langfuse), and Langfuse `@observe` / `CallbackHandler` tracing.
 
 ---
 
-## Role and Contributions
+## Role: Lead Engineer and Solo Developer
 
-**Lead Engineer (Individual) — Parth Santoki:** Designed and built the full-stack system end-to-end—including the FastAPI backend, LangGraph multi-agent pipeline, SQLite persistence and security controls, React + Vite frontend, Nginx reverse-proxy configuration, Docker Compose stack, and automated security/API test suite.
+**Parth Santoki** — Designed, built, and containerized the full-stack application end-to-end:
+
+- **Design:** Editorial landing page, split-screen auth UI, and hybrid dark-sidebar / light-and-dark workspace theme.
+- **Backend:** FastAPI service, JWT + `bcrypt` auth, LangGraph multi-agent pipeline, isolated SQLite/PDF/web tools, and SSE streaming endpoints.
+- **Frontend:** React 18 + Vite SPA with client-side routing, throttled SSE state management, and `DOMPurify` + `marked` Markdown viewer.
+- **Containerization & Tooling:** Multi-container Docker Compose setup (non-root Python backend, Nginx Alpine frontend, ClamAV daemon) and Windows local launcher scripts.
